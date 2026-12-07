@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Minnesota Seasons Tree</title>
+  <meta name="description" content="One maple in an open Minnesota field. Move it through a full year of seasons and weather.">
+  <meta name="theme-color" content="#dfe4e2">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="app.js"></script>
+</head>
+<body data-season="spring">
+  <main id="stage" class="stage" aria-describedby="how-to">
+    <div class="hud">
+      <p id="season-label" class="hud-season">Spring, March</p>
+      <p id="weather-label" class="hud-weather">Snow flurries</p>
+    </div>
+
+    <p id="how-to" class="visually-hidden">
+      Use the Time of year slider, the left and right arrow keys, the scroll wheel, or drag across the tree
+      to move through the year. Page Up and Page Down move one month. Drag the sky or field, or press A and D,
+      to walk around the tree. Double-click or use the reset button to return to the default view.
+    </p>
+
+    <div class="controls">
+      <label for="year" class="visually-hidden">Time of year</label>
+      <input id="year" type="range" min="0" max="1000" step="1" value="0"
+             aria-valuetext="Spring, March. Snow flurries">
+      <button id="reset-view" class="reset" type="button" aria-label="Reset camera view">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+          <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M4 4.5v4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+  </main>
+  <noscript><p class="noscript">This scene needs JavaScript and WebGL.</p></noscript>
+</body>
+</html>
