@@ -62,8 +62,8 @@ def encode(name, fps):
 
 if __name__ == '__main__':
     name = sys.argv[1] if len(sys.argv) > 1 else 'story'
-    if name not in ('story', 'landscape'):
-        sys.exit('Use: python3 tools/capture.py story|landscape')
+    if name not in ('story', 'landscape', 'storydemo', 'landscapedemo'):
+        sys.exit('Use: python3 tools/capture.py story|landscape|storydemo|landscapedemo')
     # Claim the port first, so a second copy can't clear a running render's frames.
     server = http.server.ThreadingHTTPServer(('127.0.0.1', PORT), Handler)
     shutil.rmtree(os.path.join(OUT, 'frames-' + name), ignore_errors=True)

@@ -177,6 +177,7 @@ python3 tools/capture.py landscape
 
 - `story`: 1080×1920 (9:16), for Instagram and Threads stories. The label sits below the story's top bar.
 - `landscape`: 1920×1080 (16:9), for the X feed.
+- `storydemo` / `landscapedemo`: "how it works" versions. A cursor drags the tree to change the season, drags the field to walk around, uses the slider and clicks reset, with short hints. The cursor exists only in these videos, never on the live site.
 
 The script opens the page in your browser; keep that tab open until the terminal prints `Saved …`. Videos are written to `videos/` in the folder you ran it from (H.264 MP4, 30 fps, about 40 MB). The shot (length, camera turn) is in `SHOTS` near the end of `app.js`.
 
