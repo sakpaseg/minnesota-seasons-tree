@@ -259,55 +259,61 @@ if (capturing) {
   document.querySelector('.controls').style.display = 'none';
   document.querySelector('.hud').style.display = 'none';
 
-  /* "How it works" demo: a cursor drags the tree (seasons), drags the sky
-     (walks around), uses the slider, then resets the view. The page's
-     slider bar and short hints are drawn into each frame. */
+  /* "How it works" demo: a cursor uses only the visible controls. It drags
+     the slider knob through the seasons, clicks the bar to jump ahead, then
+     clicks reset to swing the (slowly drifting) camera back to the front.
+     The page's slider bar and short hints are drawn into each frame. */
   const DEMOS = {
-    storydemo:     { w: 1080, h: 1920, labelTop: 250, ui: 2.4, cursor: 104, barBottom: 300, field: [0.84, 0.66] },
-    landscapedemo: { w: 1920, h: 1080, labelTop: 44, ui: 1.5, cursor: 76, barBottom: 33, field: [0.86, 0.7] },
+    storydemo:     { w: 1080, h: 1920, labelTop: 250, ui: 2.4, cursor: 104, barBottom: 300 },
+    landscapedemo: { w: 1920, h: 1080, labelTop: 44, ui: 1.5, cursor: 76, barBottom: 33 },
   };
   async function runDemo(name, D) {
-    const fps = 30, T = 31, n = T * fps;
+    const fps = 30, T = 23.5, n = Math.round(T * fps);
     const { w: W, h: H, ui: k } = D;
     window.seasons.capture.size(W, H, D.labelTop);
     await new Promise((r) => setTimeout(r, 1500));
     for (let i = 0; i < 90; i++) await window.seasons.capture.frame(0, 0, 1 / fps);
 
-    // Where things are on screen
-    const v = new THREE.Vector3(0, 8.5, 0).project(view.camera);
-    const tree = [(v.x * 0.5 + 0.5) * W, (-v.y * 0.5 + 0.5) * H];
-    const sky = [D.field[0] * W, D.field[1] * H]; // drag the open field to turn
+    // Where the controls are on screen
     const barW = Math.min(640 * k, W - 40 * k), barH = 48 * k;
     const barX = (W - barW) / 2, barY = H - D.barBottom - barH;
     const resetC = [barX + barW - 8 * k - 18 * k, barY + barH / 2];
     const tr0 = barX + 18 * k + 11 * k, tr1 = resetC[0] - 18 * k - 12 * k - 11 * k;
     const knobX = (p) => tr0 + (tr1 - tr0) * p;
+    const onBar = (p) => [knobX(p), barY + barH / 2];
 
     const clamp = (x) => Math.min(1, Math.max(0, x));
     const ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
     const seg = (t, a, b) => ease((t - a) / (b - a));
     const mix = (a, b, x) => a + (b - a) * x;
     const mixP = (a, b, x) => [mix(a[0], b[0], x), mix(a[1], b[1], x)];
+    const tween = (t, keys) => { // keys: [[t0, t1, from, to], ...] applied in order
+      let v = keys[0][2];
+      for (const [a, b, , to] of keys) v = mix(v, to, seg(t, a, b));
+      return v;
+    };
 
-    // The script, in seconds
-    const P1 = 0.55, P2 = 0.86, YAW = Math.PI * 0.95;
-    const treeA = [tree[0] - 0.14 * W, tree[1]], treeB = [tree[0] + 0.16 * W, tree[1] + 0.02 * H];
-    const skyB = [sky[0] - 0.5 * W, sky[1] + 0.01 * H];
-    const knobA = [knobX(P1), barY + barH / 2], knobB = [knobX(P2), barY + barH / 2];
+    // The script, in seconds. Seasons: May, August (dragged), then October
+    // and January (clicked on the bar).
+    const STOPS = [0, 0.22, 0.42, 0.66, 0.88];
+    const DRIFT = 1.2; // radians the camera drifts before reset
+    const HINTS = [
+      [1.4, 9.8, 'Drag the slider to move through the year'],
+      [10.0, 16.4, 'Or click anywhere on the bar'],
+      [16.8, 23.5, 'Reset turns the view back to the front'],
+    ];
     function at(t) {
-      let c, cur = 'arrow', down = false, hint = '', p = 0, yaw = 0;
-      if (t < 1.4) c = mixP([W * 1.05, H * 0.85], treeA, seg(t, 0, 1.4));
-      else if (t < 9.2) { c = mixP(treeA, treeB, seg(t, 1.8, 8.8)); cur = 'ew'; down = t > 1.7 && t < 8.9; hint = 'Drag across the tree to move through the year'; }
-      else if (t < 10.6) { c = mixP(treeB, sky, seg(t, 9.2, 10.6)); hint = ''; }
-      else if (t < 17.6) { c = mixP(sky, skyB, seg(t, 11, 17)); down = t > 10.9 && t < 17.2; cur = down ? 'grab' : 'arrow'; hint = 'Drag the field or sky to walk around the tree'; }
-      else if (t < 19.4) c = mixP(skyB, knobA, seg(t, 17.6, 19.4));
-      else if (t < 26) { c = mixP(knobA, knobB, seg(t, 19.9, 25.4)); down = t > 19.7 && t < 25.7; hint = 'Or slide through the seasons'; }
-      else c = mixP(knobB, resetC, seg(t, 26, 27.2));
-      if (t >= 27.2) { hint = 'Reset brings you back to the front'; down = t > 27.4 && t < 27.6; }
-      p = mix(0, P1, seg(t, 1.8, 8.8));
-      p = mix(p, P2, seg(t, 19.9, 25.4));
-      yaw = mix(0, YAW, seg(t, 11, 17)) * (1 - seg(t, 27.6, 29.6));
-      return { c, cur, down, hint, p, yaw };
+      const p = tween(t, [[2.0, 4.6, STOPS[0], STOPS[1]], [5.6, 8.2, 0, STOPS[2]], [11.0, 11.8, 0, STOPS[3]], [14.0, 14.8, 0, STOPS[4]]]);
+      let c;
+      if (t < 1.6) c = mixP([W * 1.05, H * 0.7], onBar(0), seg(t, 0, 1.6));
+      else if (t < 9.4) c = onBar(p);
+      else if (t < 12.6) c = mixP(onBar(STOPS[2]), onBar(STOPS[3]), seg(t, 9.4, 10.6));
+      else if (t < 16.2) c = mixP(onBar(STOPS[3]), onBar(STOPS[4]), seg(t, 12.6, 13.6));
+      else c = mixP(onBar(STOPS[4]), resetC, seg(t, 16.2, 17.4));
+      const down = (t > 1.8 && t < 4.8) || (t > 5.4 && t < 8.4) || (t > 10.8 && t < 11.0) || (t > 13.8 && t < 14.0) || (t > 17.8 && t < 18.0);
+      const yaw = DRIFT * seg(t, 0, 16) * (1 - seg(t, 18.0, 20.2));
+      const h = HINTS.find(([a, b]) => t >= a - 0.01 && t < b + 0.01);
+      return { c, cur: 'arrow', down, p, yaw, hint: h ? h[2] : '', hintA: h ? Math.min(seg(t, h[0], h[0] + 0.4), 1 - seg(t, h[1] - 0.4, h[1])) : 0, resetHot: t > 17.3 && t < 18.6 };
     }
 
     for (let i = 0; i < n; i++) {
@@ -315,10 +321,9 @@ if (capturing) {
       // press ripple: time since the last press started
       let pressAge = -1;
       for (let j = i; j >= 0 && j > i - fps; j--) { const a = at(j / fps).down, b = j > 0 && at((j - 1) / fps).down; if (a && !b) { pressAge = (i - j) / fps; break; } }
-      const hintA = Math.min(seg(t, hintStart(t), hintStart(t) + 0.4), 1 - seg(t, hintEnd(t) - 0.4, hintEnd(t)));
       const blob = await window.seasons.capture.frame(s.p, s.yaw, 1 / fps, (g) => {
-        drawBar(g, s.p, t >= 27.2 && t < 28);
-        if (s.hint) drawHint(g, s.hint, hintA);
+        drawBar(g, s.p, s.resetHot);
+        if (s.hint) drawHint(g, s.hint, s.hintA);
         if (pressAge >= 0 && pressAge < 0.6) drawRipple(g, s.c, pressAge / 0.6);
         drawCursor(g, s.c, s.cur, s.down);
       });
@@ -327,8 +332,6 @@ if (capturing) {
     }
     await fetch(`/done/${name}/${fps}`, { method: 'POST' });
 
-    function hintStart(t) { return t < 9.2 ? 1.5 : t < 17.6 ? 10.7 : t < 27 ? 19.5 : 27.2; }
-    function hintEnd(t) { return t < 9.2 ? 9.2 : t < 17.6 ? 17.6 : t < 27 ? 26 : 31.5; }
 
     function drawBar(g, p, resetHot) {
       g.save();
@@ -364,7 +367,7 @@ if (capturing) {
       g.save(); g.globalAlpha = a;
       let fs = 21 * k;
       g.font = `500 ${fs}px ${font}`;
-      const fit = (W * 0.86 - 44 * k) / g.measureText('Drag the field or sky to walk around the tree').width; // longest hint
+      const fit = (W * 0.86 - 44 * k) / g.measureText('Drag the slider to move through the year').width; // longest hint
       if (fit < 1) { fs *= fit; g.font = `500 ${fs}px ${font}`; }
       const tw = g.measureText(text).width, hw = tw + 44 * k, hh = 46 * k;
       const hx = (W - hw) / 2, hy = barY - 16 * k - hh;
